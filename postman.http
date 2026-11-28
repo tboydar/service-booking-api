@@ -45,7 +45,7 @@ Content-Type: application/json
 
 ### Public Service List
 # @name listServices
-GET {{baseUrl}}/services?page=1&limit=10&sort=order&order=asc
+GET {{baseUrl}}/services
 
 ### Extract serviceId from listServices response (uncomment to use)
 # @serviceId = {{listServices.response.body.data[0].id}}

@@ -161,7 +161,7 @@ scp -r jaeger/ user@remote-server:/path/to/deployment/
 ```bash
 ssh user@remote-server
 cd /path/to/deployment/jaeger
-docker-compose -f docker-compose-v2.yml up -d
+docker compose -f docker-compose-v2.yml up -d
 ```
 
 3. **配置防火牆** (如需要)
@@ -268,16 +268,16 @@ volumes:
 3. **無法接收追蹤資料**
    - 確認應用程式配置的端點正確
    - 檢查防火牆規則
-   - 查看容器日誌: `docker-compose logs jaeger`
+   - 查看容器日誌: `docker compose -f docker-compose-v2.yml logs jaeger`
 
 ### 日誌查看
 
 ```bash
 # 查看即時日誌
-docker-compose -f docker-compose-v2.yml logs -f jaeger
+docker compose -f docker-compose-v2.yml logs -f jaeger
 
 # 查看最近 100 行日誌
-docker-compose -f docker-compose-v2.yml logs --tail=100 jaeger
+docker compose -f docker-compose-v2.yml logs --tail=100 jaeger
 ```
 
 ## 📚 參考資源

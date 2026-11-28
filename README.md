@@ -10,7 +10,7 @@
 
 一個基於 **TypeScript + Node.js + Koa + SQLite** 的現代化服務預約管理後端 API 系統
 
-[快速開始](#-快速開始) • [系統架構](#-系統架構) • [API 文檔](#-api-文檔) • [開發指南](#-開發指南) • [部署](#-部署)
+[快速開始](#-快速開始) • [系統架構](#-系統架構) • [API 文檔](#-api-文檔) • [開發指南](#-開發指南) • [Docker 部署](#-docker-容器化)
 
 </div>
 
@@ -70,13 +70,14 @@ graph TD
 
 - 🎯 **TypeScript** - 完整的型別安全保護
 - 🚀 **Koa 框架** - 輕量且高效的 Web 框架
-- 🗄️ **SQLite** - 輕量級嵌入式資料庫
-- 🔐 **JWT 認證** - 安全的身份驗證機制
-- ✅ **Joi 驗證** - 強大的資料驗證
-- 🧪 **完整測試** - 單元測試與整合測試
+- 🗄️ **SQLite + Sequelize** - 嵌入式資料庫與 ORM
+- 🔐 **JWT + bcrypt** - 登入驗證與密碼雜湊
+- ✅ **Joi 驗證** - 請求參數與 body 驗證
+- 🛡️ **速率限制 + reCAPTCHA** - 登入與註冊端點保護
+- 🖥️ **管理後台 + Swagger UI** - 內建 `/admin` 與 `/api-docs`
+- 🧪 **Jest 測試** - 單元測試與整合測試
 - 📝 **ESLint + Prettier** - 統一的程式碼風格
-- 🐳 **Docker 支援** - 容器化部署
-- 📊 **Jaeger 追蹤** - 分散式追蹤系統
+- 📊 **OpenTelemetry + Jaeger** - 分散式追蹤與效能觀察
 
 ---
 
@@ -108,7 +109,7 @@ flowchart LR
 #### 1️⃣ 克隆專案
 
 ```bash
-git clone https://github.com/yourusername/service-booking-api.git
+git clone https://github.com/tboydar/service-booking-api.git
 cd service-booking-api
 ```
 
@@ -137,23 +138,26 @@ cp .env.example .env
 # 編輯 .env 檔案
 ```
 
-必要的環境變數：
+核心環境變數如下（完整範例請見 [`.env.example`](.env.example)）：
 
 ```env
 # 應用程式設定
 NODE_ENV=development
 PORT=3000
 
-# 資料庫設定
-DATABASE_URL=sqlite:./database.sqlite
+# 資料庫設定（Sequelize 實際使用 DATABASE_STORAGE）
+DATABASE_DIALECT=sqlite
+DATABASE_STORAGE=./database.sqlite
 
-# JWT 設定
+# JWT 設定（JWT_SECRET 為必填）
 JWT_SECRET=your-super-secret-key-change-this
 JWT_EXPIRES_IN=24h
 
 # 密碼加密設定
 BCRYPT_ROUNDS=12
 ```
+
+速率限制、reCAPTCHA、CORS 與 OpenTelemetry/Jaeger 也都有對應的環境變數；未設定時會使用 `src/config/environment.ts` 與 `src/tracing.ts` 中的預設值。
 
 #### 5️⃣ 初始化資料庫
 
@@ -171,12 +175,18 @@ npm run seed
 # 開發模式（熱重載）
 npm run dev
 
-# 生產模式
-npm run build
+# 生產模式（npm start 會先透過 prestart 執行建置）
 npm start
 ```
 
 🎉 **恭喜！** 服務現在運行在 http://localhost:3000
+
+常用入口：
+
+- 健康檢查：http://localhost:3000/health
+- Swagger UI：http://localhost:3000/api-docs
+- 管理後台：http://localhost:3000/admin/login
+- Demo 頁面：http://localhost:3000/demo/
 
 ---
 
@@ -186,47 +196,44 @@ npm start
 
 ```mermaid
 flowchart TB
-    subgraph "客戶端層"
-        Web["Web 前端"]
-        Mobile["Mobile App"]
+    subgraph "客戶端"
+        Browser["瀏覽器 / Admin / Demo 頁面"]
         API_Client["API Client"]
     end
 
-    subgraph "網關層"
-        LB["負載均衡器"]
-        RateLimit["速率限制"]
-    end
-
-    subgraph "應用層"
+    subgraph "應用程式"
         API["Koa API Server"]
-        Auth["認證服務"]
-        BizLogic["業務邏輯"]
+        Middleware["驗證 / CORS / Rate Limit / Tracing"]
+        Auth["JWT 認證"]
+        Services["服務管理"]
+        Booking["預約與支付示範流程"]
+        Admin["管理後台"]
     end
 
     subgraph "資料層"
-        SQLite[(SQLite DB)]
-        Cache[(SQLite Cache)]
+        SQLite[(SQLite database.sqlite)]
+        RateLimitDB[(SQLite ratelimit.sqlite)]
     end
 
-    subgraph "監控層"
+    subgraph "外部 / 觀測"
+        Payment["Mock Payment Service<br/>payment-service.js"]
         Jaeger["Jaeger 追蹤"]
-        Logs["Pino 日誌"]
-        Health["健康檢查"]
+        Logs["Winston 日誌"]
+        Health["GET /health"]
     end
 
-    Web --> LB
-    Mobile --> LB
-    API_Client --> LB
-
-    LB --> RateLimit
-    RateLimit --> API
-
-    API --> Auth
-    API --> BizLogic
+    Browser --> API
+    API_Client --> API
+    API --> Middleware
+    Middleware --> Auth
+    Middleware --> Services
+    Middleware --> Booking
+    API --> Admin
 
     Auth --> SQLite
-    BizLogic --> SQLite
-    Auth --> Cache
+    Services --> SQLite
+    Middleware --> RateLimitDB
+    Booking --> Payment
 
     API --> Jaeger
     API --> Logs
@@ -276,97 +283,75 @@ flowchart LR
 
 ### 資料庫架構 (ER Diagram)
 
+目前 migration 會建立 `Users`、`AppointmentServices` 與 `rate_limits` 三張表；三者沒有外鍵關聯。`rate_limits` 由速率限制 middleware 使用。
+
 ```mermaid
 erDiagram
-    Users ||--o{ Services : manages
-    Users ||--o{ Sessions : has
-    Users ||--o{ AuditLogs : generates
-
     Users {
         uuid id PK "主鍵"
-        string email UK "電子郵件(唯一)"
-        string password "密碼(加密)"
+        string email UK "電子郵件（唯一）"
+        string password "bcrypt 雜湊密碼"
         string name "使用者名稱"
         datetime createdAt "建立時間"
         datetime updatedAt "更新時間"
     }
 
-    Services {
+    AppointmentServices {
         uuid id PK "主鍵"
         string name "服務名稱"
         text description "服務描述"
-        integer price "價格"
-        integer duration "持續時間(分鐘)"
-        boolean isActive "是否啟用"
-        uuid userId FK "使用者ID"
+        integer price "價格（分）"
+        integer showTime "服務時間（分鐘）"
+        integer order "排序值"
+        boolean isRemove "是否軟刪除"
+        boolean isPublic "是否公開"
         datetime createdAt "建立時間"
         datetime updatedAt "更新時間"
     }
 
-    Sessions {
-        uuid id PK "主鍵"
-        uuid userId FK "使用者ID"
-        string token "JWT Token"
-        datetime expiresAt "過期時間"
+    rate_limits {
+        string key PK "限流鍵值"
+        integer points "已使用配額"
+        bigint expire "過期時間戳"
         datetime createdAt "建立時間"
-    }
-
-    AuditLogs {
-        uuid id PK "主鍵"
-        uuid userId FK "使用者ID"
-        string action "操作類型"
-        json payload "操作內容"
-        string ipAddress "IP位址"
-        datetime createdAt "建立時間"
+        datetime updatedAt "更新時間"
     }
 ```
 
 ### 專案結構
 
-```
+```text
 service-booking-api/
-├── 📁 src/                    # 原始碼目錄
-│   ├── 📁 config/            # 設定檔案
-│   │   ├── database.ts       # 資料庫設定
-│   │   ├── app.ts           # 應用程式設定
-│   │   └── jwt.ts           # JWT 設定
-│   ├── 📁 controllers/       # 控制器層
-│   │   ├── auth.controller.ts
-│   │   └── service.controller.ts
-│   ├── 📁 services/          # 服務層（業務邏輯）
-│   │   ├── auth.service.ts
-│   │   └── service.service.ts
-│   ├── 📁 repositories/      # 資料存取層
-│   │   ├── user.repository.ts
-│   │   └── service.repository.ts
-│   ├── 📁 models/            # 資料模型
-│   │   ├── user.model.ts
-│   │   └── service.model.ts
-│   ├── 📁 middlewares/       # 中介軟體
-│   │   ├── auth.middleware.ts
-│   │   ├── error.middleware.ts
-│   │   └── validation.middleware.ts
-│   ├── 📁 routes/            # 路由定義
-│   │   ├── auth.routes.ts
-│   │   ├── service.routes.ts
-│   │   └── index.ts
-│   ├── 📁 utils/             # 工具函數
-│   │   ├── logger.ts
-│   │   └── validator.ts
-│   ├── 📁 database/          # 資料庫相關
-│   │   ├── migrations/      # 資料庫遷移
-│   │   └── seeds/           # 種子資料
-│   ├── 📁 types/             # TypeScript 型別定義
-│   └── 📄 index.ts           # 應用程式入口
-├── 📁 tests/                  # 測試檔案
-├── 📁 dist/                   # 編譯輸出
-├── 📄 .env.example           # 環境變數範本
-├── 📄 .eslintrc.js           # ESLint 設定
-├── 📄 .prettierrc            # Prettier 設定
-├── 📄 jest.config.js         # Jest 設定
-├── 📄 tsconfig.json          # TypeScript 設定
-├── 📄 package.json           # 專案設定
-└── 📄 README.md             # 專案說明
+├── src/                         # TypeScript 原始碼
+│   ├── config/                  # 環境、資料庫與 Swagger 設定
+│   ├── controllers/             # 控制器層
+│   ├── database/                # 連線、migration、seed 與維護工具
+│   │   ├── migrations/          # Sequelize migrations
+│   │   └── seeders/             # 開發/測試種子資料
+│   ├── middlewares/             # JWT、CORS、錯誤處理、rate limit、reCAPTCHA
+│   ├── models/                  # Sequelize models
+│   ├── repositories/            # 資料存取層
+│   ├── routes/                  # API、admin、booking 與 Swagger routes
+│   ├── services/                # 業務邏輯、log、scheduler、reCAPTCHA
+│   ├── types/                   # TypeScript 型別定義
+│   ├── utils/                   # JWT、密碼等工具
+│   ├── validation/              # Joi schemas 與驗證工具
+│   ├── __tests__/               # 應用程式整合測試
+│   ├── index.ts                 # Koa app 與主要進入點
+│   ├── server.ts                # 另一個伺服器啟動進入點（npm run serve）
+│   └── tracing.ts               # OpenTelemetry 初始化
+├── admin/                       # 管理後台 HTML/CSS/JS
+├── public/demo/                 # API demo 頁面
+├── docs/                        # API、測試與部署文件
+├── jaeger/                      # Jaeger Docker Compose 與整合範例
+├── k6/scenarios/                # k6 壓力測試情境
+├── payment-service.js           # mock payment service（port 3001）
+├── postman.http                 # VS Code REST Client 範例
+├── postman.http.collection.json # Postman collection
+├── .env.example                 # 環境變數範本
+├── jest.config.js               # Jest 設定
+├── tsconfig.json                # TypeScript 設定
+└── package.json                 # scripts 與依賴設定
 ```
 
 ---
@@ -377,32 +362,47 @@ service-booking-api/
 
 ```mermaid
 flowchart TD
-    API["/api"]
+    Root["Service Booking API"]
 
-    API --> Auth["/auth"]
-    API --> Services["/services"]
-    API --> Health["/health"]
+    Root --> Auth["/auth"]
+    Root --> Services["/services"]
+    Root --> Booking["/booking"]
+    Root --> Admin["/admin"]
+    Root --> Docs["/api-docs"]
+    Root --> Health["/health"]
 
     Auth --> Register["POST /register<br/>會員註冊"]
     Auth --> Login["POST /login<br/>會員登入"]
-    Auth --> Logout["POST /logout<br/>會員登出"]
-    Auth --> Refresh["POST /refresh<br/>更新 Token"]
 
-    Services --> List["GET /<br/>服務列表"]
-    Services --> Detail["GET /:id<br/>服務詳情"]
+    Services --> List["GET /<br/>公開服務列表"]
+    Services --> Detail["GET /:id<br/>公開服務詳情"]
     Services --> Create["POST /<br/>新增服務 🔒"]
     Services --> Update["PUT /:id<br/>更新服務 🔒"]
-    Services --> Delete["DELETE /:id<br/>刪除服務 🔒"]
+    Services --> Delete["DELETE /:id<br/>軟刪除服務 🔒"]
+    Services --> Restore["PUT /:id/restore<br/>還原服務 🔒"]
 
-    Health --> Status["GET /<br/>健康狀態"]
-    Health --> Version["GET /version<br/>版本資訊"]
+    Booking --> BookingCreate["POST /create<br/>建立預約並呼叫支付服務"]
+    Booking --> BookingStatus["GET /status/:bookingId<br/>查詢預約狀態"]
+    Booking --> BookingCancel["POST /cancel/:bookingId<br/>取消預約並退款"]
+
+    Admin --> AdminLogin["GET/POST /login<br/>管理員登入"]
+    Admin --> AdminDashboard["GET /dashboard<br/>管理儀表板 🔒"]
+    Admin --> AdminApi["/api/*<br/>系統、日誌、排程、k6 API 🔒"]
+
+    Docs --> SwaggerUI["GET /api-docs<br/>Swagger UI"]
+    Docs --> SwaggerJSON["GET /api-docs/json<br/>OpenAPI JSON"]
+
+    Health --> Status["GET /health<br/>健康狀態"]
 
     style Register fill:#e8f5e9
     style Login fill:#e8f5e9
     style Create fill:#fff3e0
     style Update fill:#fff3e0
     style Delete fill:#ffebee
+    style Restore fill:#fff3e0
 ```
+
+🔒 表示需要 `Authorization: Bearer <JWT>`。`/booking/*` 目前是串接 mock payment service 的示範流程，未套用 JWT 保護。
 
 ### JWT 認證流程
 
@@ -415,34 +415,32 @@ sequenceDiagram
 
     Note over C,DB: 註冊流程
     C->>API: POST /auth/register
-    API->>Auth: 驗證資料
+    API->>API: Rate limit / reCAPTCHA（有提供 token 時）/ Joi 驗證
+    API->>Auth: 傳入註冊資料
     Auth->>DB: 檢查 Email 是否存在
     DB-->>Auth: 回傳結果
-    Auth->>Auth: 密碼加密 (bcrypt)
+    Auth->>Auth: 密碼雜湊（bcrypt）
     Auth->>DB: 儲存新用戶
     Auth->>Auth: 生成 JWT Token
-    Auth-->>API: 回傳 Token + User
-    API-->>C: 200 {token, user}
+    Auth-->>API: 回傳 token + user
+    API-->>C: 201 {success, data, timestamp}
 
     Note over C,DB: 登入流程
     C->>API: POST /auth/login
+    API->>API: Rate limit / reCAPTCHA（有提供 token 時）/ Joi 驗證
     API->>Auth: 驗證憑證
     Auth->>DB: 查詢用戶
     DB-->>Auth: 用戶資料
-    Auth->>Auth: 驗證密碼
+    Auth->>Auth: bcrypt 比對密碼
     Auth->>Auth: 生成 JWT Token
-    Auth->>DB: 儲存 Session
-    Auth-->>API: Token + User
-    API-->>C: 200 {token, user}
+    Auth-->>API: token + user
+    API-->>C: 200 {success, data, timestamp}
 
-    Note over C,DB: 存取受保護資源
-    C->>API: GET /services (Bearer Token)
-    API->>Auth: 驗證 Token
-    Auth->>DB: 檢查 Session
-    DB-->>Auth: Session 資料
-    Auth-->>API: 用戶資訊
+    Note over C,DB: 存取受保護資源（stateless JWT，無 Session table）
+    C->>API: POST /services (Bearer Token)
+    API->>API: jwt.verify(token, JWT_SECRET)
     API->>API: 執行業務邏輯
-    API-->>C: 200 {data}
+    API-->>C: 201/200 {success, data, timestamp}
 ```
 
 ### API 請求範例
@@ -468,10 +466,12 @@ curl -X POST http://localhost:3000/auth/register \
       "id": "550e8400-e29b-41d4-a716-446655440000",
       "email": "user@example.com",
       "name": "張小明",
-      "createdAt": "2024-01-01T00:00:00.000Z"
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z"
     },
     "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-  }
+  },
+  "timestamp": "2024-01-01T00:00:00.000Z"
 }
 ```
 
@@ -489,8 +489,7 @@ curl -X POST http://localhost:3000/auth/login \
 #### 查詢服務列表
 
 ```bash
-curl -X GET http://localhost:3000/services \
-  -H "Authorization: Bearer YOUR_JWT_TOKEN"
+curl -X GET http://localhost:3000/services
 ```
 
 **回應範例：**
@@ -500,19 +499,18 @@ curl -X GET http://localhost:3000/services \
   "data": [
     {
       "id": "123e4567-e89b-12d3-a456-426614174000",
-      "name": "網站開發服務",
-      "description": "提供專業的網站開發服務",
-      "price": 50000,
-      "duration": 120,
-      "isActive": true,
-      "createdAt": "2024-01-01T00:00:00.000Z"
+      "name": "基礎健康檢查",
+      "description": "包含基本的身體檢查項目，適合一般健康維護使用",
+      "price": 150000,
+      "showTime": 60,
+      "order": 1,
+      "isRemove": false,
+      "isPublic": true,
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z"
     }
   ],
-  "pagination": {
-    "total": 10,
-    "page": 1,
-    "pageSize": 10
-  }
+  "timestamp": "2024-01-01T00:00:00.000Z"
 }
 ```
 
@@ -562,8 +560,7 @@ flowchart TD
       }
     ]
   },
-  "timestamp": "2024-01-01T00:00:00.000Z",
-  "path": "/auth/register"
+  "timestamp": "2024-01-01T00:00:00.000Z"
 }
 ```
 
@@ -610,11 +607,16 @@ flowchart LR
 | `npm run dev`        | 開發模式   | 啟動開發伺服器（熱重載）      |
 | `npm run build`      | 建置專案   | 編譯 TypeScript 為 JavaScript |
 | `npm start`          | 正式環境   | 執行編譯後的程式              |
-| `npm test`           | 執行測試   | 運行所有測試案例              |
-| `npm run test:watch` | 監視測試   | 自動重新執行測試              |
-| `npm run lint`       | 程式碼檢查 | 檢查程式碼風格                |
-| `npm run lint:fix`   | 自動修正   | 自動修正程式碼問題            |
-| `npm run format`     | 格式化     | 使用 Prettier 格式化          |
+| `npm test`            | 執行測試       | 運行所有測試案例                    |
+| `npm run test:watch`  | 監視測試       | 自動重新執行測試                    |
+| `npm run test:coverage` | 覆蓋率報告   | 產生 Jest coverage 報告             |
+| `npm run type-check`  | 型別檢查       | 執行 `tsc --noEmit`                 |
+| `npm run lint`        | 程式碼檢查     | 檢查程式碼風格                      |
+| `npm run lint:fix`    | 自動修正       | 自動修正程式碼問題                  |
+| `npm run format`      | 格式化         | 使用 Prettier 格式化                |
+| `npm run db:setup`    | 初始化資料庫   | 執行 migration 並載入 seed          |
+| `npm run db:verify`   | 驗證資料庫     | 檢查資料庫連線與 schema             |
+| `npm run k6:smoke`    | k6 smoke test  | 執行基本冒煙測試（需先安裝 k6）     |
 
 ### Git 工作流程
 
@@ -816,6 +818,8 @@ describe('Auth API', () => {
 
 ## 🔄 CI/CD 流程
 
+> **現況說明**：此 repository 目前沒有 `.github/workflows/` 設定；本節是導入 CI/CD 時可參考的流程與範例，不代表目前已啟用自動化 pipeline。
+
 ### CI/CD Pipeline
 
 ```mermaid
@@ -894,7 +898,7 @@ jobs:
         run: npm test -- --coverage
         env:
           NODE_ENV: test
-          DB_PATH: ':memory:'
+          DATABASE_STORAGE: ':memory:'
 
       - name: Upload coverage
         uses: codecov/codecov-action@v3
@@ -961,6 +965,8 @@ flowchart TD
 ---
 
 ## 🐳 Docker 容器化
+
+> **現況說明**：此 repository 目前未內建根目錄的 `Dockerfile` 或 `docker-compose.yml`；本節是容器化部署參考範例。實際隨 repo 提供的 compose 檔是 [`jaeger/docker-compose-v2.yml`](jaeger/docker-compose-v2.yml)，用於啟動 Jaeger。
 
 ### Docker 架構
 
@@ -1054,9 +1060,9 @@ services:
       - "3000:3000"
     environment:
       - NODE_ENV=production
-      - DB_PATH=/app/data/database.sqlite
-      - CACHE_DB_PATH=/app/data/cache.sqlite
-      - JAEGER_AGENT_HOST=jaeger
+      - DATABASE_STORAGE=/app/data/database.sqlite
+      - RATE_LIMIT_DB_PATH=/app/data/ratelimit.sqlite
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318/v1/traces
     volumes:
       - sqlite-data:/app/data
       - ./logs:/app/logs
@@ -1094,13 +1100,13 @@ docker build -t service-booking-api .
 docker run -p 3000:3000 service-booking-api
 
 # 使用 Docker Compose
-docker-compose up -d
+docker compose up -d
 
 # 查看日誌
-docker-compose logs -f api
+docker compose logs -f api
 
 # 停止服務
-docker-compose down
+docker compose down
 ```
 
 ---
@@ -1119,7 +1125,7 @@ flowchart TB
     end
 
     subgraph "收集層"
-        Pino[Pino Logger]
+        Winston[Winston Logger]
         Jaeger_Agent[Jaeger Agent]
         Health_Check[健康檢查]
     end
@@ -1140,11 +1146,11 @@ flowchart TB
     API --> Logs
     API --> Traces
 
-    Logs --> Pino
+    Logs --> Winston
     Traces --> Jaeger_Agent
     Metrics --> Health_Check
 
-    Pino --> LogFiles
+    Winston --> LogFiles
     Jaeger_Agent --> JaegerDB
     Health_Check --> MetricsDB
 
@@ -1158,21 +1164,20 @@ flowchart TB
 ```bash
 # 健康狀態
 GET /health
+```
 
-# 回應範例
+實際回應格式：
+
+```json
 {
-  "status": "healthy",
-  "timestamp": "2024-01-01T00:00:00.000Z",
-  "uptime": 3600,
-  "services": {
-    "database": "healthy",
-    "cache": "healthy"
+  "success": true,
+  "data": {
+    "status": "healthy",
+    "timestamp": "2024-01-01T00:00:00.000Z",
+    "environment": "development",
+    "version": "1.0.0"
   },
-  "memory": {
-    "used": 45.2,
-    "total": 512,
-    "unit": "MB"
-  }
+  "timestamp": "2024-01-01T00:00:00.000Z"
 }
 ```
 
@@ -1206,20 +1211,17 @@ sequenceDiagram
 ### 日誌管理
 
 ```typescript
-// 結構化日誌範例
-logger.info({
-  msg: 'User login successful',
+// 結構化日誌範例（LoggerService 使用 Winston）
+logger.info('User login successful', {
   userId: user.id,
   email: user.email,
   ip: ctx.ip,
-  timestamp: new Date().toISOString()
 });
 
-logger.error({
-  msg: 'Database connection failed',
+logger.error('Database connection failed', {
   error: error.message,
   stack: error.stack,
-  retryCount: 3
+  retryCount: 3,
 });
 ```
 
@@ -1333,11 +1335,11 @@ flowchart TD
 
 **解決方案：**
 ```bash
-# 刪除 node_modules 和 package-lock.json
-rm -rf node_modules package-lock.json
+# 刪除 node_modules（保留 package-lock.json）
+rm -rf node_modules
 
-# 重新安裝
-npm install
+# 依 lockfile 重新安裝
+npm ci
 ```
 </details>
 
@@ -1478,14 +1480,14 @@ flowchart TD
 
 ### 社群支援
 - [Stack Overflow](https://stackoverflow.com)
-- [GitHub Discussions](https://github.com/discussions)
+- [GitHub Issues](https://github.com/tboydar/service-booking-api/issues)
 - [Reddit r/node](https://reddit.com/r/node)
 
 ---
 
 ## 📄 授權
 
-本專案採用 MIT License 授權 - 詳見 [LICENSE](LICENSE) 檔案
+本專案在 [`package.json`](package.json) 中標示為 MIT License；目前 repository 尚未隨附 `LICENSE` 檔案
 
 ---
 

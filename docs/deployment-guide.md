@@ -60,7 +60,7 @@ flowchart TB
 
 ```bash
 # 克隆專案
-git clone https://github.com/yourusername/service-booking-api.git
+git clone https://github.com/tboydar/service-booking-api.git
 cd service-booking-api
 
 # 安裝依賴
@@ -80,7 +80,8 @@ NODE_ENV=development
 PORT=3000
 
 # 資料庫設定
-DATABASE_URL=sqlite:./database.sqlite
+DATABASE_DIALECT=sqlite
+DATABASE_STORAGE=./database.sqlite
 
 # JWT 設定
 JWT_SECRET=your-development-secret-key
@@ -105,6 +106,8 @@ npm run dev
 ```
 
 ## Docker 部署
+
+> **現況說明**：repository 目前未內建根目錄的 `Dockerfile` 或 `docker-compose.yml`。本節是部署參考範例；使用前需要自行建立並維護這些檔案。repo 實際提供的 compose 檔只有 `jaeger/docker-compose-v2.yml`（Jaeger 用）。
 
 ### 1. 建置 Docker 映像
 
@@ -132,7 +135,9 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=3000
-      - DATABASE_URL=sqlite:/app/data/database.sqlite
+      - DATABASE_DIALECT=sqlite
+      - DATABASE_STORAGE=/app/data/database.sqlite
+      - RATE_LIMIT_DB_PATH=/app/data/ratelimit.sqlite
       - JWT_SECRET=${JWT_SECRET}
       - JWT_EXPIRES_IN=24h
       - BCRYPT_ROUNDS=12
@@ -172,10 +177,10 @@ volumes:
 export JWT_SECRET="your-production-secret-key"
 
 # 啟動服務
-docker-compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml up -d
 
 # 查看日誌
-docker-compose -f docker-compose.prod.yml logs -f
+docker compose -f docker-compose.prod.yml logs -f
 ```
 
 ## 傳統伺服器部署
@@ -205,13 +210,16 @@ sudo chown $USER:$USER /var/www/service-booking-api
 cd /var/www/service-booking-api
 
 # 克隆或上傳程式碼
-git clone https://github.com/yourusername/service-booking-api.git .
+git clone https://github.com/tboydar/service-booking-api.git .
 
-# 安裝依賴
-npm ci --only=production
+# 安裝依賴（build 需要 devDependencies 中的 TypeScript）
+npm ci
 
 # 建置應用程式
 npm run build
+
+# 建置完成後可移除 devDependencies
+npm prune --omit=dev
 
 # 設定環境變數
 cp .env.example .env
@@ -226,7 +234,9 @@ NODE_ENV=production
 PORT=3000
 
 # 資料庫設定
-DATABASE_URL=sqlite:/var/www/service-booking-api/data/database.sqlite
+DATABASE_DIALECT=sqlite
+DATABASE_STORAGE=/var/www/service-booking-api/data/database.sqlite
+RATE_LIMIT_DB_PATH=/var/www/service-booking-api/data/ratelimit.sqlite
 
 # JWT 設定 (使用強隨機密鑰)
 JWT_SECRET=your-super-secure-production-secret-key-256-bits-long
@@ -237,14 +247,16 @@ BCRYPT_ROUNDS=12
 
 # 日誌設定
 LOG_LEVEL=info
-LOG_FILE=/var/www/service-booking-api/logs/app.log
 
-# CORS 設定
-CORS_ORIGIN=https://yourdomain.com
+# CORS 設定（production middleware 使用逗號分隔的 ALLOWED_ORIGINS）
+ALLOWED_ORIGINS=https://yourdomain.com
 
-# 速率限制
-RATE_LIMIT_WINDOW_MS=900000
-RATE_LIMIT_MAX_REQUESTS=100
+# 速率限制（秒數與次數）
+RATE_LIMIT_ENABLED=true
+RATE_LIMIT_DURATION=60
+RATE_LIMIT_GENERAL_POINTS=100
+RATE_LIMIT_STRICT_POINTS=5
+RATE_LIMIT_API_POINTS=60
 ```
 
 ### 4. 初始化資料庫
@@ -526,11 +538,14 @@ cd /var/www/service-booking-api
 # 拉取最新程式碼
 git pull origin main
 
-# 安裝新依賴
-npm ci --only=production
+# 安裝新依賴（build 需要 devDependencies 中的 TypeScript）
+npm ci
 
 # 建置應用程式
 npm run build
+
+# 建置完成後可移除 devDependencies
+npm prune --omit=dev
 
 # 執行資料庫遷移（如果有）
 npm run migrate
@@ -559,11 +574,14 @@ cd /var/www/service-booking-api
 # 拉取最新程式碼
 git pull origin main
 
-# 安裝依賴
-npm ci --only=production
+# 安裝依賴（build 需要 devDependencies 中的 TypeScript）
+npm ci
 
 # 建置應用程式
 npm run build
+
+# 建置完成後可移除 devDependencies
+npm prune --omit=dev
 
 # 執行資料庫遷移
 npm run migrate
@@ -655,7 +673,7 @@ location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg)$ {
     add_header Cache-Control "public, immutable";
 }
 
-# API 回應快取
+# API 回應快取（目前端點未使用 /api 前綴；以下僅為未來導入前綴時的參考）
 location /api/ {
     proxy_cache api_cache;
     proxy_cache_valid 200 5m;
@@ -702,5 +720,4 @@ sudo journalctl -u nginx -f
 
 ---
 
-**最後更新**: 2024-01-01  
 **版本**: v1.0.0

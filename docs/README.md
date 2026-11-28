@@ -10,11 +10,14 @@
 
 ### 📡 API 相關
 - **[API 文檔](api.md)** - 完整的 API 端點說明和使用範例
+- **[Swagger/OpenAPI 使用指南](API_DOCUMENTATION.md)** - `/api-docs` 互動式文件說明
 - **[API 測試指南](api-testing-guide.md)** - 如何測試 API 的詳細指南
+- **[E2E 測試計畫](e2e-testing-plan.md)** - E2E 測試導入規劃
 - **[Postman Collection](postman-collection.json)** - 可匯入的 Postman 測試集合
 
-### 🚀 部署相關
-- **[部署指南](deployment-guide.md)** - 完整的部署流程和最佳實踐
+### 🚀 部署與觀測
+- **[部署指南](deployment-guide.md)** - 部署流程與參考範例
+- **[Jaeger 追蹤](../jaeger/README.md)** - OpenTelemetry/Jaeger 啟動與整合說明
 
 ### 🏗️ 架構設計
 - **[系統架構](../README.md#-系統架構)** - 系統整體架構說明
@@ -49,7 +52,7 @@
 ### 部署指南 (deployment-guide.md)
 完整的部署說明，包含：
 - 不同環境的部署方式
-- Docker 容器化部署
+- Docker 容器化參考範例（repo 目前未內建根目錄 Dockerfile）
 - 傳統伺服器部署
 - Nginx 反向代理設定
 - SSL 憑證設定
@@ -100,19 +103,12 @@
 
 如果您在使用文檔過程中遇到任何問題，請透過以下方式聯絡：
 
-- **GitHub Issues**: 報告文檔錯誤或提出改進建議
-- **GitHub Discussions**: 討論使用問題或分享經驗
-- **Email**: 緊急問題或私人諮詢
+- **GitHub Issues**: https://github.com/tboydar/service-booking-api/issues
+- **GitHub Repository**: https://github.com/tboydar/service-booking-api
 
-## 📊 文檔統計
+## 📊 文檔狀態
 
-| 文檔類型           | 檔案數量 | 總字數      | 最後更新       |
-| ------------------ | -------- | ----------- | -------------- |
-| API 文檔           | 1        | ~8,000      | 2024-01-01     |
-| 測試指南           | 1        | ~6,000      | 2024-01-01     |
-| 部署指南           | 1        | ~7,000      | 2024-01-01     |
-| Postman Collection | 1        | -           | 2024-01-01     |
-| **總計**           | **4**    | **~21,000** | **2024-01-01** |
+文件與程式碼一併版本控制；實際更新時間請以 git 歷史為準。若文件內容與實作不一致，以 `src/` 中的實作為準，並歡迎開 Issue 回報。
 
 ---
 

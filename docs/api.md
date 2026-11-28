@@ -7,7 +7,7 @@ Service Booking API 是一個基於 RESTful 架構的服務預約管理系統後
 ## 基本資訊
 
 - **Base URL**: `http://localhost:3000`
-- **API Version**: v1
+- **Package Version**: 1.0.0（目前端點未使用 `/v1` 前綴）
 - **Content-Type**: `application/json`
 - **認證方式**: JWT Bearer Token
 
@@ -23,8 +23,8 @@ Authorization: Bearer <your-jwt-token>
 
 ### Token 生命週期
 
-- **有效期**: 24 小時
-- **刷新機制**: 需要重新登入獲取新 Token
+- **有效期**: 預設 24 小時，可由 `JWT_EXPIRES_IN` 調整
+- **刷新機制**: 目前沒有 refresh token 端點，過期後需要重新登入
 - **儲存建議**: 安全地儲存在客戶端（如 localStorage 或 httpOnly cookie）
 
 ## API 端點
@@ -121,15 +121,11 @@ Authorization: Bearer <your-jwt-token>
 
 **描述**: 查詢所有公開且未刪除的服務項目
 
-**查詢參數**:
-- `page` (可選): 頁碼，預設為 1
-- `limit` (可選): 每頁筆數，預設為 10，最大 100
-- `sort` (可選): 排序方式，可選值：`order`, `name`, `price`, `createdAt`
-- `order` (可選): 排序順序，可選值：`asc`, `desc`，預設為 `asc`
+目前此端點不支援分頁或排序查詢參數；會一次回傳所有公開且未刪除的服務，並固定依 `order` 升冪、`createdAt` 升冪排序。
 
 **請求範例**:
 ```http
-GET /services?page=1&limit=10&sort=order&order=asc
+GET /services
 ```
 
 **成功回應** (200 OK):
@@ -149,14 +145,6 @@ GET /services?page=1&limit=10&sort=order&order=asc
       "updatedAt": "2024-01-01T00:00:00.000Z"
     }
   ],
-  "pagination": {
-    "page": 1,
-    "limit": 10,
-    "total": 25,
-    "totalPages": 3,
-    "hasNext": true,
-    "hasPrev": false
-  },
   "timestamp": "2024-01-01T00:00:00.000Z"
 }
 ```
@@ -305,24 +293,30 @@ GET /services?page=1&limit=10&sort=order&order=asc
 **路徑參數**:
 - `id`: 服務 ID (UUID 格式)
 
-**成功回應** (200 OK):
-```json
-{
-  "success": true,
-  "data": {
-    "message": "服務已成功刪除"
-  },
-  "timestamp": "2024-01-01T01:00:00.000Z"
-}
-```
+**成功回應** (204 No Content): 無回應 body。
 
 **錯誤回應**:
 - `401 Unauthorized`: 未提供有效的 JWT Token
 - `404 Not Found`: 服務不存在
 
+#### 8. 還原服務（需要認證）
+
+**端點**: `PUT /services/:id/restore`
+
+**描述**: 還原已軟刪除的服務（將 `isRemove` 設回 false）
+
+**認證**: 需要 JWT Token
+
+**成功回應** (200 OK): 回傳還原後的服務物件，格式與更新服務相同。
+
+**錯誤回應**:
+- `400 Bad Request`: 服務未處於已刪除狀態
+- `401 Unauthorized`: 未提供有效的 JWT Token
+- `404 Not Found`: 服務不存在
+
 ### 系統狀態 API
 
-#### 8. 健康檢查
+#### 9. 健康檢查
 
 **端點**: `GET /health`
 
@@ -331,17 +325,14 @@ GET /services?page=1&limit=10&sort=order&order=asc
 **成功回應** (200 OK):
 ```json
 {
-  "status": "healthy",
-  "timestamp": "2024-01-01T00:00:00.000Z",
-  "uptime": 3600,
-  "services": {
-    "database": "healthy"
+  "success": true,
+  "data": {
+    "status": "healthy",
+    "timestamp": "2024-01-01T00:00:00.000Z",
+    "environment": "development",
+    "version": "1.0.0"
   },
-  "memory": {
-    "used": 45.2,
-    "total": 512,
-    "unit": "MB"
-  }
+  "timestamp": "2024-01-01T00:00:00.000Z"
 }
 ```
 
@@ -359,8 +350,7 @@ GET /services?page=1&limit=10&sort=order&order=asc
     "message": "錯誤描述",
     "details": "詳細錯誤資訊或驗證錯誤列表"
   },
-  "timestamp": "2024-01-01T00:00:00.000Z",
-  "path": "/api/endpoint"
+  "timestamp": "2024-01-01T00:00:00.000Z"
 }
 ```
 
@@ -394,8 +384,7 @@ GET /services?page=1&limit=10&sort=order&order=asc
       }
     ]
   },
-  "timestamp": "2024-01-01T00:00:00.000Z",
-  "path": "/auth/register"
+  "timestamp": "2024-01-01T00:00:00.000Z"
 }
 ```
 
@@ -403,48 +392,16 @@ GET /services?page=1&limit=10&sort=order&order=asc
 
 為了保護 API 免受濫用，系統實施了速率限制：
 
-- **一般端點**: 每分鐘最多 100 次請求
-- **認證端點**: 每分鐘最多 10 次請求
+預設值（可由 `RATE_LIMIT_*` 環境變數調整）：
+
+- **一般端點**: 每 60 秒最多 100 次請求
+- **認證端點**: 每 60 秒最多 5 次請求，觸發後阻擋時間為一般設定的 2 倍
+- **服務 API**: 每 60 秒最多 60 次請求
 - **超出限制**: 回傳 `429 Too Many Requests`
 
-## 分頁機制
+## 分頁與排序機制
 
-對於返回列表的 API 端點，系統支援分頁查詢：
-
-### 分頁參數
-
-- `page`: 頁碼，從 1 開始
-- `limit`: 每頁筆數，預設 10，最大 100
-
-### 分頁回應格式
-
-```json
-{
-  "pagination": {
-    "page": 1,
-    "limit": 10,
-    "total": 25,
-    "totalPages": 3,
-    "hasNext": true,
-    "hasPrev": false
-  }
-}
-```
-
-## 排序機制
-
-支援排序的端點可以使用以下參數：
-
-- `sort`: 排序欄位
-- `order`: 排序順序（`asc` 或 `desc`）
-
-### 可排序欄位
-
-**服務列表**:
-- `order`: 自訂排序
-- `name`: 服務名稱
-- `price`: 價格
-- `createdAt`: 建立時間
+目前服務列表 API 未實作分頁或動態排序參數。`GET /services` 會回傳所有公開且未刪除的服務，並固定依 `order` 升冪、`createdAt` 升冪排序；傳入 `page`、`limit`、`sort` 等 query 參數不會改變結果。
 
 ## 使用範例
 
@@ -473,7 +430,7 @@ curl -X POST http://localhost:3000/auth/login \
 
 #### 查詢服務列表
 ```bash
-curl -X GET "http://localhost:3000/services?page=1&limit=10"
+curl -X GET "http://localhost:3000/services"
 ```
 
 #### 新增服務（需要 Token）
@@ -518,8 +475,8 @@ async function registerUser(userData) {
 }
 
 // 查詢服務列表
-async function getServices(page = 1, limit = 10) {
-  const response = await fetch(`http://localhost:3000/services?page=${page}&limit=${limit}`);
+async function getServices() {
+  const response = await fetch('http://localhost:3000/services');
   const result = await response.json();
   
   if (result.success) {
@@ -554,12 +511,7 @@ async function createService(serviceData) {
 
 ## 版本控制
 
-API 版本控制策略：
-
-- **當前版本**: v1
-- **版本格式**: 在 URL 中包含版本號（未來實作）
-- **向後相容**: 保證同一主版本內的向後相容性
-- **棄用政策**: 舊版本將在新版本發布後至少維護 6 個月
+目前 API 端點未使用 URL 版本前綴；`package.json` 版本為 1.0.0。文件中描述的 v1/versioning 政策尚未實作，後續若導入版本化端點，應同步更新此文件與 OpenAPI 規格。
 
 ## 安全性考量
 
@@ -582,11 +534,9 @@ API 版本控制策略：
 
 如有任何問題或建議，請透過以下方式聯絡：
 
-- **GitHub Issues**: [專案 Issues 頁面]
-- **Email**: [聯絡信箱]
-- **文檔更新**: 本文檔會隨著 API 更新而持續維護
+- **GitHub Issues**: https://github.com/tboydar/service-booking-api/issues
+- **文檔更新**: 本文檔應隨 API 實作同步更新
 
 ---
 
-**最後更新**: 2024-01-01  
-**API 版本**: v1.0.0
+**API 版本**: 1.0.0（未使用 URL 版本前綴）

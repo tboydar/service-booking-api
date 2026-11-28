@@ -44,13 +44,14 @@ http://localhost:3000/api-docs/json
 1. 找到 **Authentication** 分類
 2. 點擊 **POST /auth/login**
 3. 點擊 **Try it out**
-4. 使用以下憑證：
+4. 使用已存在的測試帳號，或先透過 `POST /auth/register` 建立新帳號。若曾單獨執行 `npm run admin:seed`，可使用：
 ```json
 {
   "email": "admin@example.com",
   "password": "Admin123!"
 }
 ```
+注意：種子資料內容會依實際執行過的 seeder 而不同。
 5. 點擊 **Execute**
 6. 複製響應中的 `token`
 
@@ -163,7 +164,7 @@ POST /auth/login
 }
 
 # 使用 Token 訪問受保護資源
-GET /services
+POST /services
 Authorization: Bearer {token}
 ```
 
@@ -173,9 +174,11 @@ Authorization: Bearer {token}
 POST /services
 {
   "name": "瑜伽課程",
-  "duration": 60,
-  "price": 500,
-  "maxCapacity": 10
+  "description": "60 分鐘瑜伽課程",
+  "price": 50000,
+  "showTime": 60,
+  "order": 1,
+  "isPublic": true
 }
 
 # 更新服務（需要認證）

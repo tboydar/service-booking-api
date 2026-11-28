@@ -138,15 +138,9 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/services?page=1&limit=10&sort=order&order=asc",
+              "raw": "{{baseUrl}}/services",
               "host": ["{{baseUrl}}"],
-              "path": ["services"],
-              "query": [
-                { "key": "page", "value": "1" },
-                { "key": "limit", "value": "10" },
-                { "key": "sort", "value": "order" },
-                { "key": "order", "value": "asc" }
-              ]
+              "path": ["services"]
             }
           },
           "event": [

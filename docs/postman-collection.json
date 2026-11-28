@@ -166,33 +166,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/services?page=1&limit=10&sort=order&order=asc",
+              "raw": "{{baseUrl}}/services",
               "host": ["{{baseUrl}}"],
-              "path": ["services"],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1",
-                  "description": "頁碼，從 1 開始"
-                },
-                {
-                  "key": "limit",
-                  "value": "10",
-                  "description": "每頁筆數，最大 100"
-                },
-                {
-                  "key": "sort",
-                  "value": "order",
-                  "description": "排序欄位：order, name, price, createdAt"
-                },
-                {
-                  "key": "order",
-                  "value": "asc",
-                  "description": "排序順序：asc, desc"
-                }
-              ]
+              "path": ["services"]
             },
-            "description": "查詢所有公開且未刪除的服務項目\n\n### 查詢參數\n- `page`: 頁碼，預設為 1\n- `limit`: 每頁筆數，預設為 10，最大 100\n- `sort`: 排序欄位（order, name, price, createdAt）\n- `order`: 排序順序（asc, desc）\n\n### 特點\n- 不需要認證\n- 只返回公開且未刪除的服務\n- 支援分頁和排序\n- 會自動儲存第一個服務的 ID 供其他請求使用"
+            "description": "查詢所有公開且未刪除的服務項目\n\n### 特點\n- 不需要認證\n- 只返回公開且未刪除的服務\n- 固定依 `order` 升冪、`createdAt` 升冪排序；目前不支援分頁或動態排序參數\n- 會自動儲存第一個服務的 ID 供其他請求使用"
           }
         },
         {

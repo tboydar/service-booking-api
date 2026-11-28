@@ -4,6 +4,11 @@ This directory contains database seed files that populate the database with init
 
 ## Seed Files
 
+### 20240917-admin-user.js
+Creates a single admin account (`admin@example.com` / `Admin123!`). This file is not currently listed in the execution order notes below, but it is present in this directory and can be run with `npm run admin:seed`.
+
+> **Known setup caveat**: this seeder and `20250917000001-demo-users.js` both insert `admin@example.com` with different passwords. Running all seeders against a fresh database can therefore hit the unique email constraint. This document only records the current behavior; the duplication needs a separate code/data fix.
+
 ### 20250917000001-demo-users.js
 Creates demo user accounts with the following test users:
 
@@ -63,7 +68,7 @@ npm run db:reset
 # Validate seed data format
 npm run seed:validate
 
-# Test seed data in database
+# Run seeders with NODE_ENV=test
 npm run seed:test
 
 # Verify seed data was inserted correctly

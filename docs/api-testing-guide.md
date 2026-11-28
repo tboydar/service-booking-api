@@ -32,12 +32,14 @@ curl http://localhost:3000/health
 預期回應：
 ```json
 {
-  "status": "healthy",
-  "timestamp": "2024-01-01T00:00:00.000Z",
-  "uptime": 3600,
-  "services": {
-    "database": "healthy"
-  }
+  "success": true,
+  "data": {
+    "status": "healthy",
+    "timestamp": "2024-01-01T00:00:00.000Z",
+    "environment": "development",
+    "version": "1.0.0"
+  },
+  "timestamp": "2024-01-01T00:00:00.000Z"
 }
 ```
 
@@ -127,7 +129,7 @@ curl -X POST http://localhost:3000/auth/login \
 
 #### 查詢服務列表
 ```bash
-curl -X GET "http://localhost:3000/services?page=1&limit=5"
+curl -X GET "http://localhost:3000/services"
 ```
 
 #### 查詢單一服務
@@ -416,7 +418,10 @@ open coverage/lcov-report/index.html
 ## 持續整合測試
 
 ### GitHub Actions 設定
-測試會在以下情況自動執行：
+
+> 目前 repository 未內建 `.github/workflows/`；以下為導入 CI 時的參考流程。
+
+若已設定 GitHub Actions，測試可在以下情況自動執行：
 - Push 到 main 或 develop 分支
 - 建立 Pull Request
 - 每日定時執行
@@ -431,5 +436,4 @@ open coverage/lcov-report/index.html
 
 ---
 
-**最後更新**: 2024-01-01  
 **版本**: v1.0.0
