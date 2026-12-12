@@ -58,12 +58,12 @@
   "dependencies": {
     "@koa/router": "^14.0.0",
     "@opentelemetry/api": "^1.9.0",
-    "@opentelemetry/auto-instrumentations-node": "^0.64.1",
-    "@opentelemetry/context-async-hooks": "^2.1.0",
-    "@opentelemetry/exporter-trace-otlp-http": "^0.205.0",
-    "@opentelemetry/resources": "^2.1.0",
-    "@opentelemetry/sdk-node": "^0.205.0",
-    "@opentelemetry/sdk-trace-base": "^2.1.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.81.2",
+    "@opentelemetry/context-async-hooks": "^2.12.1",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.223.2",
+    "@opentelemetry/resources": "^2.12.1",
+    "@opentelemetry/sdk-node": "^0.223.2",
+    "@opentelemetry/sdk-trace-base": "^2.12.1",
     "@opentelemetry/semantic-conventions": "^1.37.0",
     "axios": "^1.12.2",
     "bcrypt": "^5.1.1",
@@ -124,6 +124,7 @@
     "typescript": "^5.3.3"
   },
   "overrides": {
-    "tar@^6.0.0": "7.5.24"
+    "tar@^6.0.0": "7.5.24",
+    "minimatch@9.0.3": "9.0.9"
   }
 }
