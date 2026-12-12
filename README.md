@@ -111,6 +111,19 @@ npm run dev
 
 ---
 
+## 追蹤預約和付款的兩種狀態
+
+在本機啟動上面的模擬付款服務並成功建立預約後，保留 `POST /booking/create` 回傳的 `data.bookingId` 和 `data.transactionId`。用同一筆示範資料，對照[狀態查詢路由](src/routes/booking-routes.ts)的兩種呼叫。
+
+| 請求 | [控制器](src/controllers/booking-controller.ts)的處理 | 回應中要看的欄位 |
+| --- | --- | --- |
+| `GET /booking/status/{bookingId}` | 直接回傳簡化的預約狀態 | `data.status` 為 `confirmed` |
+| `GET /booking/status/{bookingId}?transactionId={transactionId}` | 另向模擬付款服務查詢 | `data.paymentStatus`、`data.amount` |
+
+[付款服務](payment-service.js)的狀態端點固定回傳 `completed` 和金額 1000。若已設定追蹤匯出，可檢查第二次請求才會建立的 `external.payment_status_check` span。依 [OpenTelemetry 的追蹤模型](https://opentelemetry.io/docs/concepts/signals/traces/)，Trace ID 用來串起同一條追蹤中的操作。跨請求對照業務資料時仍需保留預約與交易編號。模擬回應不能作為實際扣款憑證。
+
+---
+
 ## 系統架構
 
 ### 整體架構圖
