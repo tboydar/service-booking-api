@@ -174,11 +174,8 @@ GET {{baseUrl}}/services/{{serviceId}}
 # ========================================
 # Google reCAPTCHA v2 測試區塊
 # ========================================
-# 測試金鑰：
-# Site Key: 6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI
-# Secret Key: 6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe
-#
-# 注意：這些是 Google 提供的測試金鑰，永遠會通過驗證
+# 本機測試使用 Google 公開測試金鑰，詳見 https://developers.google.com/recaptcha/docs/faq
+# Secret Key 僅放在伺服器的環境變數，請勿寫入 HTTP 請求或用戶端。
 # ========================================
 
 ### 註冊 - 包含 reCAPTCHA v2 token

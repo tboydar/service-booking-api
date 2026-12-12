@@ -1,20 +1,8 @@
-# 🎯 Service Booking API - 服務預約管理系統
+# Service Booking API
 
-<div align="center">
+用 TypeScript、Koa 與 SQLite 示範會員登入、服務管理與預約付款流程。可以從 [Swagger 路由](src/routes/swagger-routes.ts) 查看 API，或沿著 [預約控制器](src/controllers/booking-controller.ts) 追蹤服務查詢、模擬付款與回應。
 
-![Node.js](https://img.shields.io/badge/Node.js-20.10.0-green)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.3.3-blue)
-![Koa](https://img.shields.io/badge/Koa-2.14.2-lightgrey)
-![SQLite](https://img.shields.io/badge/SQLite-3.x-orange)
-![License](https://img.shields.io/badge/License-MIT-yellow)
-
-一個基於 **TypeScript + Node.js + Koa + SQLite** 的現代化服務預約管理後端 API 系統
-
-[快速開始](#-快速開始) • [系統架構](#-系統架構) • [API 文檔](#-api-文檔) • [開發指南](#-開發指南) • [Docker 部署](#-docker-容器化)
-
-</div>
-
----
+> **示範範圍**　會員和服務資料使用 SQLite。預約成功時會產生示範編號，尚未把預約寫入資料庫。付款與退款使用獨立的本機模擬服務。請使用虛構資料。
 
 ## 📖 目錄
 
@@ -83,110 +71,43 @@ graph TD
 
 ## 🚀 快速開始
 
-### 環境需求
+需要 Git、Node.js 20.10.0 以上及 npm 10 以上。使用 nvm 時可在專案目錄執行 `nvm install` 與 `nvm use`，版本見 [`.nvmrc`](.nvmrc)。
 
-- Node.js >= 20.10.0
-- npm >= 10.0.0
-- Git
-
-### 快速安裝流程
-
-```mermaid
-flowchart LR
-    Start([開始]) --> Clone[克隆專案]
-    Clone --> Install[安裝依賴]
-    Install --> Config[設定環境]
-    Config --> DB[初始化資料庫]
-    DB --> Run[啟動服務]
-    Run --> Success([成功運行!])
-
-    style Start fill:#e1f5e1
-    style Success fill:#e1f5e1
-```
-
-### 詳細步驟
-
-#### 1️⃣ 克隆專案
+### 1. 安裝與設定
 
 ```bash
 git clone https://github.com/tboydar/service-booking-api.git
 cd service-booking-api
+npm ci
+[ -f .env ] || cp .env.example .env
 ```
 
-#### 2️⃣ 安裝 Node.js 版本
+在 `.env` 填入獨立的 `JWT_SECRET` 後再啟動。可用密碼管理器產生隨機字串，請勿把金鑰貼進 issue 或提交到 Git。
+
+| 設定 | 本機用途 |
+|---|---|
+| `PORT=3000` | API 和示範頁面共用的連接埠 |
+| `DATABASE_STORAGE=./database.sqlite` | Sequelize 使用的 SQLite 檔案 |
+| `RECAPTCHA_ENABLED=false` | 本機範本關閉 reCAPTCHA。內建的 [Google 測試金鑰](https://developers.google.com/recaptcha/docs/faq) 只供測試 |
+
+其他設定見 [環境範本](.env.example)。在公開環境啟用 reCAPTCHA 前，請同時更新伺服器設定與示範頁面使用的 site key。Secret key 只保存在伺服器端。
+
+**原生套件與鎖檔**　請保留 `package-lock.json`。[套件設定](package.json) 將仍要求 `tar` 6.x 的相依套件固定使用 7.5.24。這些安裝工具仍使用 Node.js 串流介面。更新 `sqlite3` 或 `bcrypt` 時，請重新檢查覆寫需求和原生模組安裝流程。
+
+### 2. 初始化資料庫並啟動
 
 ```bash
-# 使用 nvm 管理 Node.js 版本（推薦）
-nvm install
-nvm use
-
-# 或者手動安裝 Node.js 20.10.0+
-```
-
-#### 3️⃣ 安裝依賴套件
-
-```bash
-npm install
-```
-
-#### 4️⃣ 環境設定
-
-```bash
-# 複製環境變數範本
-cp .env.example .env
-
-# 編輯 .env 檔案
-```
-
-核心環境變數如下（完整範例請見 [`.env.example`](.env.example)）：
-
-```env
-# 應用程式設定
-NODE_ENV=development
-PORT=3000
-
-# 資料庫設定（Sequelize 實際使用 DATABASE_STORAGE）
-DATABASE_DIALECT=sqlite
-DATABASE_STORAGE=./database.sqlite
-
-# JWT 設定（JWT_SECRET 為必填）
-JWT_SECRET=your-super-secret-key-change-this
-JWT_EXPIRES_IN=24h
-
-# 密碼加密設定
-BCRYPT_ROUNDS=12
-```
-
-速率限制、reCAPTCHA、CORS 與 OpenTelemetry/Jaeger 也都有對應的環境變數；未設定時會使用 `src/config/environment.ts` 與 `src/tracing.ts` 中的預設值。
-
-#### 5️⃣ 初始化資料庫
-
-```bash
-# 執行資料庫遷移
 npm run migrate
-
-# 載入測試資料（可選）
+# 選用，只在本機測試資料庫載入示範帳號和服務
 npm run seed
-```
-
-#### 6️⃣ 啟動服務
-
-```bash
-# 開發模式（熱重載）
 npm run dev
-
-# 生產模式（npm start 會先透過 prestart 執行建置）
-npm start
 ```
 
-🎉 **恭喜！** 服務現在運行在 http://localhost:3000
+在另一個終端機執行 `curl -fsS http://localhost:3000/health`。正常時回應的 `data.status` 為 `healthy`。再開啟 [Swagger UI](http://localhost:3000/api-docs)、[管理後台](http://localhost:3000/admin/login) 或 [示範頁面](http://localhost:3000/demo/)。
 
-常用入口：
+### 3. 選用的付款示範
 
-- 健康檢查：http://localhost:3000/health
-- Swagger UI：http://localhost:3000/api-docs
-- 管理後台：http://localhost:3000/admin/login
-- Demo 頁面：http://localhost:3000/demo/
+保留 API 程序，在專案根目錄的另一個終端機執行 `node payment-service.js`。預約控制器會連線至 `localhost:3001` 的 [模擬付款服務](payment-service.js)。單獨測試會員與服務列表時可略過這一步。
 
 ---
 
@@ -736,8 +657,8 @@ flowchart LR
 # 執行所有測試
 npm test
 
-# 執行單元測試
-npm test -- --testPathPattern=unit
+# 執行工具函式的單元測試
+npm test -- src/utils/__tests__
 
 # 執行整合測試
 npm test -- --testPathPattern=integration
@@ -1163,7 +1084,7 @@ flowchart TB
 
 ```bash
 # 健康狀態
-GET /health
+curl -fsS http://localhost:3000/health
 ```
 
 實際回應格式：
@@ -1359,18 +1280,10 @@ ls -la database.sqlite
 </details>
 
 <details>
-<summary>🔴 錯誤：JWT_SECRET is not defined</summary>
+<summary>啟動時找不到 JWT_SECRET</summary>
 
-**原因：** 環境變數未設定
+確認專案根目錄有 `.env`，且 `JWT_SECRET` 已填入隨機產生的值。修改後重新啟動服務。請保留既有的本機設定檔。
 
-**解決方案：**
-```bash
-# 複製環境變數範本
-cp .env.example .env
-
-# 編輯 .env 檔案
-# 設定 JWT_SECRET=your-secret-key
-```
 </details>
 
 <details>
@@ -1383,11 +1296,8 @@ cp .env.example .env
 # 找出佔用埠號的程序
 lsof -i :3000
 
-# 終止程序
-kill -9 <PID>
-
-# 或更改埠號
-PORT=3001 npm run dev
+# 另選未佔用的連接埠，保留 3001 給模擬付款服務
+PORT=3002 npm run dev
 ```
 </details>
 
@@ -1497,12 +1407,4 @@ flowchart TD
 
 ---
 
-<div align="center">
-
-**Happy Coding! 🚀**
-
-如果這個專案對你有幫助，請給我們一個 ⭐
-
-[回到頂部](#-service-booking-api---服務預約管理系統)
-
-</div>
+[回到頂部](#service-booking-api)
